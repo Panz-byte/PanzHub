@@ -1,215 +1,423 @@
 local player = game.Players.LocalPlayer
 local OrionLib = loadstring(game:HttpGet(('https://raw.githubusercontent.com/jensonhirst/Orion/main/source')))()
 
-local Window = OrionLib:MakeWindow({Name = "PanzHub", HidePremium = false, SaveConfig = true, ConfigFolder = "OrionTest"})
+local Window = OrionLib:MakeWindow({Name = "PanzHub v2.0", HidePremium = false, SaveConfig = true, ConfigFolder = "PanzConfig"})
 
+-- ========== ESP MODULE ==========
+local ESPModule = {
+    Enabled = false,
+    Boxes = true,
+    Tracers = true,
+    Names = true,
+    Health = true,
+    Distance = true,
+    TeamCheck = false,
+    TeamColor = false,
+    BoxColor = Color3.fromRGB(255, 0, 0),
+    TracerColor = Color3.fromRGB(255, 0, 0),
+    TextColor = Color3.fromRGB(255, 255, 255),
+    TextSize = 14
+}
 
-local Tab = Window:MakeTab({
-	Name = "Tab 1",
-	Icon = "rbxassetid://4483345998",
-	PremiumOnly = false
+local ESPObjects = {}
+local Drawings = {}
+local ESP_Tab = Window:MakeTab({
+    Name = "ESP Features",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
 })
 
-local Section = Tab:AddSection({
-	Name = "Section"
-})
+-- Drawing Library buat Delta (HP compatible)
+local function InitDrawing()
+    if not Drawing then
+        OrionLib:MakeNotification({
+            Name = "ERROR",
+            Content = "Drawing library not supported on your exploit!",
+            Image = "rbxassetid://4483345998",
+            Time = 5
+        })
+        return false
+    end
+    return true
+end
 
-OrionLib:MakeNotification({
-	Name = "Title!",
-	Content = "Notification content... what will it say??",
-	Image = "rbxassetid://4483345998",
-	Time = 5
-})
+function CreateESP(player)
+    local drawings = {}
+    
+    drawings.BoxOutline = Drawing.new("Square")
+    drawings.BoxOutline.Visible = false
+    drawings.BoxOutline.Color = Color3.new(0, 0, 0)
+    drawings.BoxOutline.Thickness = 3
+    drawings.BoxOutline.Filled = false
+    
+    drawings.Box = Drawing.new("Square")
+    drawings.Box.Visible = false
+    drawings.Box.Color = ESPModule.BoxColor
+    drawings.Box.Thickness = 1
+    drawings.Box.Filled = false
+    
+    drawings.Tracer = Drawing.new("Line")
+    drawings.Tracer.Visible = false
+    drawings.Tracer.Color = ESPModule.TracerColor
+    drawings.Tracer.Thickness = 2
+    
+    drawings.Name = Drawing.new("Text")
+    drawings.Name.Visible = false
+    drawings.Name.Color = ESPModule.TextColor
+    drawings.Name.Size = ESPModule.TextSize
+    drawings.Name.Center = true
+    drawings.Name.Outline = true
+    drawings.Name.Font = 2
+    
+    drawings.Health = Drawing.new("Text")
+    drawings.Health.Visible = false
+    drawings.Health.Color = Color3.fromRGB(0, 255, 0)
+    drawings.Health.Size = ESPModule.TextSize
+    drawings.Health.Center = true
+    drawings.Health.Outline = true
+    drawings.Health.Font = 2
+    
+    drawings.Distance = Drawing.new("Text")
+    drawings.Distance.Visible = false
+    drawings.Distance.Color = ESPModule.TextColor
+    drawings.Distance.Size = ESPModule.TextSize
+    drawings.Distance.Center = true
+    drawings.Distance.Outline = true
+    drawings.Distance.Font = 2
+    
+    ESPObjects[player] = drawings
+    return drawings
+end
 
-Tab:AddButton({
-	Name = "Button!",
-	Callback = function()
-      		print("button pressed")
-  	end    
-})
+function UpdateESP(player)
+    if not ESPModule.Enabled or not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
+        if ESPObjects[player] then
+            for _, drawing in pairs(ESPObjects[player]) do
+                drawing.Visible = false
+            end
+        end
+        return
+    end
+    
+    local char = player.Character
+    local root = char.HumanoidRootPart
+    local head = char:FindFirstChild("Head")
+    local camera = workspace.CurrentCamera
+    
+    if not head or not root then return end
+    
+    local pos, onScreen = camera:WorldToViewportPoint(root.Position)
+    
+    if not onScreen then
+        if ESPObjects[player] then
+            for _, drawing in pairs(ESPObjects[player]) do
+                drawing.Visible = false
+            end
+        end
+        return
+    end
+    
+    local drawings = ESPObjects[player]
+    if not drawings then
+        drawings = CreateESP(player)
+    end
+    
+    local scale = 1000 / pos.Z
+    local width, height = 5 * scale, 8 * scale
+    local x, y = pos.X, pos.Y
+    
+    -- Box ESP
+    if ESPModule.Boxes then
+        drawings.BoxOutline.Visible = true
+        drawings.BoxOutline.Position = Vector2.new(x - width/2, y - height/2)
+        drawings.BoxOutline.Size = Vector2.new(width, height)
+        
+        drawings.Box.Visible = true
+        drawings.Box.Position = Vector2.new(x - width/2, y - height/2)
+        drawings.Box.Size = Vector2.new(width, height)
+        
+        if ESPModule.TeamColor then
+            drawings.Box.Color = player.TeamColor.Color
+        end
+    else
+        drawings.BoxOutline.Visible = false
+        drawings.Box.Visible = false
+    end
+    
+    -- Tracer
+    if ESPModule.Tracers then
+        drawings.Tracer.Visible = true
+        drawings.Tracer.From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
+        drawings.Tracer.To = Vector2.new(x, y + height/2)
+    else
+        drawings.Tracer.Visible = false
+    end
+    
+    -- Name
+    if ESPModule.Names then
+        drawings.Name.Visible = true
+        drawings.Name.Position = Vector2.new(x, y - height/2 - 15)
+        drawings.Name.Text = player.Name
+    else
+        drawings.Name.Visible = false
+    end
+    
+    -- Health
+    if ESPModule.Health and char:FindFirstChild("Humanoid") then
+        local hum = char.Humanoid
+        local hp = math.floor(hum.Health)
+        drawings.Health.Visible = true
+        drawings.Health.Position = Vector2.new(x, y + height/2 + 5)
+        drawings.Health.Text = "HP: " .. hp
+    else
+        drawings.Health.Visible = false
+    end
+    
+    -- Distance
+    if ESPModule.Distance and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        local dist = math.floor((player.Character.HumanoidRootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude)
+        drawings.Distance.Visible = true
+        drawings.Distance.Position = Vector2.new(x, y + height/2 + 20)
+        drawings.Distance.Text = dist .. " studs"
+    else
+        drawings.Distance.Visible = false
+    end
+end
 
-local ESP_Active = false
+function ClearESP()
+    for player, drawings in pairs(ESPObjects) do
+        for _, drawing in pairs(drawings) do
+            drawing:Remove()
+        end
+    end
+    ESPObjects = {}
+end
 
-Tab:AddToggle({
-	Name = "Killer Detector + Silent Aim",
-	Default = false,
-	Callback = function(Value)
-		ESP_Active = Value
-		
-		if ESP_Active then
-			task.spawn(function()
-				while ESP_Active do
-					for _, v in pairs(game.Players:GetPlayers()) do
-						if v ~= game.Players.LocalPlayer and v.Character then
-							local char = v.Character
-							
-							-- LOGIC NYARI KILLER (Berdasarkan Tool Pisau/Axe)
-							local isKiller = false
-							if v.Backpack:FindFirstChild("Knife") or char:FindFirstChild("Knife") or v.Backpack:FindFirstChild("Axe") or char:FindFirstChild("Axe") then
-								isKiller = true
-							end
-
-							-- 1. CHAMS (Merah buat Killer, Biru buat Orang Biasa)
-							local hl = char:FindFirstChild("PanzChams") or Instance.new("Highlight", char)
-							hl.Name = "PanzChams"
-							hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-							hl.FillTransparency = 0.5
-							
-							if isKiller then
-								hl.FillColor = Color3.fromRGB(255, 0, 0) -- MERAH MENYALA KOKO!
-								hl.OutlineColor = Color3.fromRGB(255, 255, 255)
-							else
-								hl.FillColor = Color3.fromRGB(0, 100, 255) -- Biru buat beban tim
-							end
-
-							-- 2. INFO TEXT (Tembus Tembok)
-							local hrp = char:FindFirstChild("HumanoidRootPart")
-							if hrp then
-								local container = hrp:FindFirstChild("PanzInfo") or Instance.new("BillboardGui", hrp)
-								container.Name = "PanzInfo"
-								container.AlwaysOnTop = true
-								container.Size = UDim2.new(0, 200, 0, 50)
-								container.ExtentsOffset = Vector3.new(0, 3, 0)
-								
-								local lbl = container:FindFirstChild("TextLabel") or Instance.new("TextLabel", container)
-								lbl.BackgroundTransparency = 1
-								lbl.Size = UDim2.new(1, 0, 1, 0)
-								lbl.Font = Enum.Font.SourceSansBold
-								lbl.TextSize = 14
-								lbl.TextColor3 = isKiller and Color3.new(1, 0, 0) or Color3.new(1, 1, 1)
-								
-								local dist = math.floor((game.Players.LocalPlayer.Character.HumanoidRootPart.Position - hrp.Position).magnitude)
-								local role = isKiller and "[ KILLER ]" or "[ SURVIVOR ]"
-								lbl.Text = string.format("%s\nName: %s\nDist: %d", role, v.Name, dist)
-							end
-						end
-					end
-					task.wait(0.3) -- Biar kaga delay pas killer ganti posisi
-				end
-			end)
-		else
-			-- Bersihin semuanya pas OFF
-			for _, v in pairs(game.Players:GetPlayers()) do
-				if v.Character then
-					if v.Character:FindFirstChild("PanzChams") then v.Character.PanzChams:Destroy() end
-					if v.Character:FindFirstChild("HumanoidRootPart") and v.Character.HumanoidRootPart:FindFirstChild("PanzInfo") then
-						v.Character.HumanoidRootPart.PanzInfo:Destroy()
-					end
-				end
-			end
-		end
-	end    
-})
-
-
-SectionLag:AddButton({
-	Name = "Boost FPS / Low Graphics",
-	Callback = function()
-		print("PC Kentang detected! Cleaning up... 🧹")
-		
-		local Lighting = game:GetService("Lighting")
-		local Terrain = game:GetService("Workspace"):FindFirstChildOfClass('Terrain')
-		
-		-- Matiin efek-efek gajelas
-		Terrain.WaterWaveSize = 0
-		Terrain.WaterWaveSpeed = 0
-		Terrain.WaterReflectance = 0
-		Terrain.WaterTransparency = 0
-		
-		Lighting.GlobalShadows = false
-		Lighting.FogEnd = 9e9
-		Lighting.Brightness = 1
-		
-		settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
-		
-		-- Maling logic IY buat hapus tekstur biar enteng
-		for _, v in pairs(game:GetDescendants()) do
-			if v:IsA("Part") or v:IsA("UnionOperation") or v:IsA("MeshPart") or v:IsA("CornerWedgePart") or v:IsA("TrussPart") then
-				v.Material = Enum.Material.Plastic
-				v.Reflectance = 0
-			elseif v:IsA("Decal") or v:IsA("Texture") then
-				v.Transparency = 1 -- Ngilangin stiker/decal sampah
-			elseif v:IsA("ParticleEmitter") or v:IsA("Trail") then
-				v.Enabled = false -- Ngilangin partikel biar kaga ngebul
-			elseif v:IsA("Explosion") then
-				v.Visible = false
-			end
-		end
-		
-		OrionLib:MakeNotification({
-			Name = "FPS Boosted!",
-			Content = "Grafik udah burik, sekarang main makin lancar jaya! 🔥",
-			Image = "rbxassetid://4483345998",
-			Time = 5
-		})
-	end    
-})
-
-SectionLag:AddButton({
-    Name = "Clear Chat (Reduce Lag)",
-    Callback = function()
-        local chat = game:GetService("TextChatService"):FindFirstChild("TextChannels")
-        if chat then
-            -- Logic buat bersihin chat kalo udah kepenuhan
-            print("Chat dibersihin, biar kaga berat! 🧼")
+-- ESP GUI Controls
+ESP_Tab:AddToggle({
+    Name = "Toggle ESP",
+    Default = false,
+    Callback = function(state)
+        ESPModule.Enabled = state
+        
+        if state then
+            if not InitDrawing() then return end
+            
+            -- Create ESP for existing players
+            for _, plr in pairs(game.Players:GetPlayers()) do
+                if plr ~= player then
+                    CreateESP(plr)
+                end
+            end
+            
+            -- Update loop
+            game:GetService("RunService").RenderStepped:Connect(function()
+                if not ESPModule.Enabled then return end
+                for plr, _ in pairs(ESPObjects) do
+                    if plr and plr.Parent then
+                        UpdateESP(plr)
+                    end
+                end
+            end)
+            
+            -- Player added/removed
+            game.Players.PlayerAdded:Connect(function(plr)
+                if ESPModule.Enabled then
+                    CreateESP(plr)
+                end
+            end)
+            
+            game.Players.PlayerRemoving:Connect(function(plr)
+                if ESPObjects[plr] then
+                    for _, drawing in pairs(ESPObjects[plr]) do
+                        drawing:Remove()
+                    end
+                    ESPObjects[plr] = nil
+                end
+            end)
+        else
+            ClearESP()
         end
     end
 })
 
-
-
-CoolToggle:Set(true)
-
-Tab:AddColorpicker({
-	Name = "Colorpicker",
-	Default = Color3.fromRGB(255, 0, 0),
-	Callback = function(Value)
-		print(Value)
-	end	  
+ESP_Tab:AddToggle({
+    Name = "Box ESP",
+    Default = true,
+    Callback = function(state)
+        ESPModule.Boxes = state
+    end
 })
 
-ColorPicker:Set(Color3.fromRGB(255,255,255))
-
-Tab:AddSlider({
-	Name = "Slider",
-	Min = 0,
-	Max = 20,
-	Default = 5,
-	Color = Color3.fromRGB(255,255,255),
-	Increment = 1,
-	ValueName = "bananas",
-	Callback = function(Value)
-		print(Value)
-	end    
+ESP_Tab:AddToggle({
+    Name = "Tracer ESP",
+    Default = true,
+    Callback = function(state)
+        ESPModule.Tracers = state
+    end
 })
 
-Slider:Set(2)
-
-Tab:AddLabel("Label")
-
-CoolLabel:Set("Label New!")
-
-Tab:AddParagraph("Paragraph","Paragraph Content")
-
-CoolParagraph:Set("Paragraph New!", "New Paragraph Content!")
-
-Tab:AddTextbox({
-	Name = "Textbox",
-	Default = "default box input",
-	TextDisappear = true,
-	Callback = function(Value)
-		print(Value)
-	end	  
+ESP_Tab:AddToggle({
+    Name = "Show Names",
+    Default = true,
+    Callback = function(state)
+        ESPModule.Names = state
+    end
 })
 
-Tab:AddDropdown({
-	Name = "Dropdown",
-	Default = "1",
-	Options = {"1", "2"},
-	Callback = function(Value)
-		print(Value)
-	end    
+ESP_Tab:AddToggle({
+    Name = "Show Health",
+    Default = true,
+    Callback = function(state)
+        ESPModule.Health = state
+    end
 })
 
+ESP_Tab:AddToggle({
+    Name = "Show Distance",
+    Default = true,
+    Callback = function(state)
+        ESPModule.Distance = state
+    end
+})
+
+ESP_Tab:AddColorpicker({
+    Name = "ESP Color",
+    Default = Color3.fromRGB(255, 0, 0),
+    Callback = function(color)
+        ESPModule.BoxColor = color
+        ESPModule.TracerColor = color
+    end
+})
+
+-- ========== KILLER DETECTOR (YANG UDAH ADA) ==========
+local MainTab = Window:MakeTab({
+    Name = "Main Features",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+local ESP_Active = false
+
+MainTab:AddToggle({
+    Name = "Killer Detector + Silent Aim",
+    Default = false,
+    Callback = function(Value)
+        ESP_Active = Value
+        
+        if ESP_Active then
+            task.spawn(function()
+                while ESP_Active do
+                    for _, v in pairs(game.Players:GetPlayers()) do
+                        if v ~= game.Players.LocalPlayer and v.Character then
+                            local char = v.Character
+                            
+                            local isKiller = false
+                            if v.Backpack:FindFirstChild("Knife") or char:FindFirstChild("Knife") or v.Backpack:FindFirstChild("Axe") or char:FindFirstChild("Axe") then
+                                isKiller = true
+                            end
+
+                            local hl = char:FindFirstChild("PanzChams") or Instance.new("Highlight", char)
+                            hl.Name = "PanzChams"
+                            hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+                            hl.FillTransparency = 0.5
+                            
+                            if isKiller then
+                                hl.FillColor = Color3.fromRGB(255, 0, 0)
+                                hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                            else
+                                hl.FillColor = Color3.fromRGB(0, 100, 255)
+                            end
+
+                            local hrp = char:FindFirstChild("HumanoidRootPart")
+                            if hrp then
+                                local container = hrp:FindFirstChild("PanzInfo") or Instance.new("BillboardGui", hrp)
+                                container.Name = "PanzInfo"
+                                container.AlwaysOnTop = true
+                                container.Size = UDim2.new(0, 200, 0, 50)
+                                container.ExtentsOffset = Vector3.new(0, 3, 0)
+                                
+                                local lbl = container:FindFirstChild("TextLabel") or Instance.new("TextLabel", container)
+                                lbl.BackgroundTransparency = 1
+                                lbl.Size = UDim2.new(1, 0, 1, 0)
+                                lbl.Font = Enum.Font.SourceSansBold
+                                lbl.TextSize = 14
+                                lbl.TextColor3 = isKiller and Color3.new(1, 0, 0) or Color3.new(1, 1, 1)
+                                
+                                local dist = math.floor((game.Players.LocalPlayer.Character.HumanoidRootPart.Position - hrp.Position).magnitude)
+                                local role = isKiller and "[ KILLER ]" or "[ SURVIVOR ]"
+                                lbl.Text = string.format("%s\nName: %s\nDist: %d", role, v.Name, dist)
+                            end
+                        end
+                    end
+                    task.wait(0.3)
+                end
+            end)
+        else
+            for _, v in pairs(game.Players:GetPlayers()) do
+                if v.Character then
+                    if v.Character:FindFirstChild("PanzChams") then v.Character.PanzChams:Destroy() end
+                    if v.Character:FindFirstChild("HumanoidRootPart") and v.Character.HumanoidRootPart:FindFirstChild("PanzInfo") then
+                        v.Character.HumanoidRootPart.PanzInfo:Destroy()
+                    end
+                end
+            end
+        end
+    end    
+})
+
+-- ========== LAG REDUCTION ==========
+local LagTab = Window:MakeTab({
+    Name = "Performance",
+    Icon = "rbxassetid://4483345998",
+    PremiumOnly = false
+})
+
+LagTab:AddButton({
+    Name = "Boost FPS / Low Graphics",
+    Callback = function()
+        local Lighting = game:GetService("Lighting")
+        local Terrain = game:GetService("Workspace"):FindFirstChildOfClass('Terrain')
+        
+        Terrain.WaterWaveSize = 0
+        Terrain.WaterWaveSpeed = 0
+        Terrain.WaterReflectance = 0
+        Terrain.WaterTransparency = 0
+        
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        Lighting.Brightness = 1
+        
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+        
+        for _, v in pairs(game:GetDescendants()) do
+            if v:IsA("Part") or v:IsA("UnionOperation") or v:IsA("MeshPart") or v:IsA("CornerWedgePart") or v:IsA("TrussPart") then
+                v.Material = Enum.Material.Plastic
+                v.Reflectance = 0
+            elseif v:IsA("Decal") or v:IsA("Texture") then
+                v.Transparency = 1
+            elseif v:IsA("ParticleEmitter") or v:IsA("Trail") then
+                v.Enabled = false
+            elseif v:IsA("Explosion") then
+                v.Visible = false
+            end
+        end
+        
+        OrionLib:MakeNotification({
+            Name = "FPS Boosted!",
+            Content = "Grafik udah burik, sekarang main makin lancar! 🔥",
+            Image = "rbxassetid://4483345998",
+            Time = 5
+        })
+    end    
+})
+
+-- ========== INIT ==========
+OrionLib:MakeNotification({
+    Name = "PanzHub v2.0 Loaded!",
+    Content = "ESP Features Added! Use Delta on Mobile",
+    Image = "rbxassetid://4483345998",
+    Time = 5
+})
 
 OrionLib:Init()
