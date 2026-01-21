@@ -28,68 +28,70 @@ Tab:AddButton({
   	end    
 })
 
-local ESP_Settings = {
-    Enabled = false,
-    Boxes = true,
-    Tracers = true,
-    Names = true
-}
- 
-
 Tab:AddToggle({
-	Name = "Full ESP (Box/Tracer/Name)",
+	Name = "ESP Ultra (Name/Health/Distance)",
 	Default = false,
 	Callback = function(Value)
-		ESP_Settings.Enabled = Value
+		_G.UltraESP = Value
 		
-		if Value then
-			print("ESP Aktif, mampus lu keliatan semua! 👁️🔥")
-			-- Jalankan fungsi looping ESP
+		if _G.UltraESP then
 			task.spawn(function()
-				while ESP_Settings.Enabled do
+				while _G.UltraESP do
 					for _, v in pairs(game.Players:GetPlayers()) do
 						if v ~= game.Players.LocalPlayer and v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
-							-- Tambahin Highlight (Kayak Box di IY)
-							if not v.Character:FindFirstChild("IY_ESP") then
-								local hl = Instance.new("Highlight")
-								hl.Name = "IY_ESP"
-								hl.Parent = v.Character
-								hl.FillTransparency = 0.5
-								hl.OutlineTransparency = 0
-								hl.FillColor = Color3.fromRGB(255, 0, 0)
+							local char = v.Character
+							local hrp = char.HumanoidRootPart
+							local hum = char:FindFirstChildOfClass("Humanoid")
+							
+							-- Bikin BillboardGui buat nampung teks (Mirip IY)
+							local container = hrp:FindFirstChild("PanzESP")
+							if not container then
+								container = Instance.new("BillboardGui", hrp)
+								container.Name = "PanzESP"
+								container.AlwaysOnTop = true
+								container.Size = UDim2.new(0, 200, 0, 50)
+								container.ExtentsOffset = Vector3.new(0, 3, 0) -- Biar melayang di atas kepala
+								
+								local text = Instance.new("TextLabel", container)
+								text.Name = "Info"
+								text.BackgroundTransparency = 1
+								text.Size = UDim2.new(1, 0, 1, 0)
+								text.Font = Enum.Font.SourceSansBold
+								text.TextSize = 14
+								text.TextColor3 = Color3.new(1, 1, 1)
+								text.TextStrokeTransparency = 0 -- Biar ada outline itemnya
 							end
 							
-							-- Name Tag (Biar tau itu siapa)
-							if not v.Character.Head:FindFirstChild("NameTag") then
-								local bill = Instance.new("BillboardGui", v.Character.Head)
-								bill.Name = "NameTag"
-								bill.Size = UDim2.new(0, 100, 0, 50)
-								bill.StudsOffset = Vector3.new(0, 2, 0)
-								bill.AlwaysOnTop = true
-								local lbl = Instance.new("TextLabel", bill)
-								lbl.BackgroundTransparency = 1
-								lbl.Size = UDim2.new(1, 0, 1, 0)
-								lbl.Text = v.Name
-								lbl.TextColor3 = Color3.new(1, 1, 1)
-								lbl.TextStrokeTransparency = 0
+							-- Update Info Realtime (Health & Jarak)
+							if hum and container:FindFirstChild("Info") then
+								local dist = math.floor((game.Players.LocalPlayer.Character.HumanoidRootPart.Position - hrp.Position).magnitude)
+								container.Info.Text = string.format("Name: %s | Health: %d | Studs: %d", v.Name, hum.Health, dist)
+								
+								-- Warna teks berubah kalo darah tipis
+								if hum.Health < 30 then
+									container.Info.TextColor3 = Color3.new(1, 0, 0) -- Merah kalo sekarat
+								else
+									container.Info.TextColor3 = Color3.new(1, 1, 1)
+								end
 							end
 						end
 					end
-					task.wait(1)
+					task.wait(0.1) -- Refresh cepet biar jaraknya akurat
 				end
 			end)
 		else
-			print("ESP Mati, balik jadi cupu lu! 🤡")
-			-- Bersihin semua sisa-sisa dosa
+			-- Hapus semua kalo dimatiin
 			for _, v in pairs(game.Players:GetPlayers()) do
-				if v.Character then
-					if v.Character:FindFirstChild("IY_ESP") then v.Character.IY_ESP:Destroy() end
-					if v.Character.Head:FindFirstChild("NameTag") then v.Character.Head.NameTag:Destroy() end
+				if v.Character and v.Character:FindFirstChild("HumanoidRootPart") then
+					if v.Character.HumanoidRootPart:FindFirstChild("PanzESP") then
+						v.Character.HumanoidRootPart.PanzESP:Destroy()
+					end
 				end
 			end
 		end
 	end    
 })
+
 
 local SectionLag = Tab:AddSection({
 	Name = "Optimization (Anti-Lag)"
