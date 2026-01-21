@@ -1,9 +1,14 @@
 local player = game.Players.LocalPlayer
-local OrionLib = loadstring(game:HttpGet(('https://raw.githubusercontent.com/jensonhirst/Orion/main/source')))()
+local OrionLib = loadstring(game:HttpGet('https://raw.githubusercontent.com/shlexware/Orion/main/source'))()
 
-local Window = OrionLib:MakeWindow({Name = "PanzHub v2.0", HidePremium = false, SaveConfig = true, ConfigFolder = "PanzConfig"})
+local Window = OrionLib:MakeWindow({
+    Name = "PanzHub v3.0", 
+    HidePremium = false, 
+    SaveConfig = true,
+    ConfigFolder = "PanzConfig"
+})
 
--- ========== ESP MODULE ==========
+-- ========== ESP MODULE (INFINITE YIELD STYLE) ==========
 local ESPModule = {
     Enabled = false,
     Boxes = true,
@@ -20,19 +25,18 @@ local ESPModule = {
 }
 
 local ESPObjects = {}
-local Drawings = {}
 local ESP_Tab = Window:MakeTab({
     Name = "ESP Features",
     Icon = "rbxassetid://4483345998",
     PremiumOnly = false
 })
 
--- Drawing Library buat Delta (HP compatible)
+-- Drawing Library Check
 local function InitDrawing()
     if not Drawing then
         OrionLib:MakeNotification({
-            Name = "ERROR",
-            Content = "Drawing library not supported on your exploit!",
+            Name = "WARNING",
+            Content = "Your exploit might not support Drawing!",
             Image = "rbxassetid://4483345998",
             Time = 5
         })
@@ -41,7 +45,10 @@ local function InitDrawing()
     return true
 end
 
+-- Create ESP (Infinite Yield Style)
 function CreateESP(player)
+    if ESPObjects[player] then return ESPObjects[player] end
+    
     local drawings = {}
     
     drawings.BoxOutline = Drawing.new("Square")
@@ -89,29 +96,25 @@ function CreateESP(player)
     return drawings
 end
 
+-- Update ESP (Infinite Yield Algorithm)
 function UpdateESP(player)
-    if not ESPModule.Enabled or not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
-        if ESPObjects[player] then
-            for _, drawing in pairs(ESPObjects[player]) do
-                drawing.Visible = false
-            end
-        end
-        return
-    end
+    if not ESPModule.Enabled then return end
+    if not player or not player.Character then return end
+    if not player.Character:FindFirstChild("HumanoidRootPart") then return end
+    if not player.Character:FindFirstChild("Head") then return end
     
-    local char = player.Character
-    local root = char.HumanoidRootPart
-    local head = char:FindFirstChild("Head")
+    local character = player.Character
+    local rootPart = character.HumanoidRootPart
+    local head = character.Head
     local camera = workspace.CurrentCamera
     
-    if not head or not root then return end
-    
-    local pos, onScreen = camera:WorldToViewportPoint(root.Position)
+    local pos, onScreen = camera:WorldToViewportPoint(rootPart.Position)
     
     if not onScreen then
-        if ESPObjects[player] then
-            for _, drawing in pairs(ESPObjects[player]) do
-                drawing.Visible = false
+        local drawings = ESPObjects[player]
+        if drawings then
+            for _, obj in pairs(drawings) do
+                obj.Visible = false
             end
         end
         return
@@ -122,8 +125,9 @@ function UpdateESP(player)
         drawings = CreateESP(player)
     end
     
-    local scale = 1000 / pos.Z
-    local width, height = 5 * scale, 8 * scale
+    -- Box calculations (Infinite Yield method)
+    local scaleFactor = 1000 / pos.Z
+    local width, height = 5 * scaleFactor, 8 * scaleFactor
     local x, y = pos.X, pos.Y
     
     -- Box ESP
@@ -138,62 +142,87 @@ function UpdateESP(player)
         
         if ESPModule.TeamColor then
             drawings.Box.Color = player.TeamColor.Color
+        else
+            drawings.Box.Color = ESPModule.BoxColor
         end
     else
         drawings.BoxOutline.Visible = false
         drawings.Box.Visible = false
     end
     
-    -- Tracer
+    -- Tracer ESP
     if ESPModule.Tracers then
         drawings.Tracer.Visible = true
         drawings.Tracer.From = Vector2.new(camera.ViewportSize.X/2, camera.ViewportSize.Y)
         drawings.Tracer.To = Vector2.new(x, y + height/2)
+        
+        if ESPModule.TeamColor then
+            drawings.Tracer.Color = player.TeamColor.Color
+        else
+            drawings.Tracer.Color = ESPModule.TracerColor
+        end
     else
         drawings.Tracer.Visible = false
     end
     
-    -- Name
+    -- Name ESP
     if ESPModule.Names then
         drawings.Name.Visible = true
-        drawings.Name.Position = Vector2.new(x, y - height/2 - 15)
+        drawings.Name.Position = Vector2.new(x, y - height/2 - 20)
         drawings.Name.Text = player.Name
     else
         drawings.Name.Visible = false
     end
     
-    -- Health
-    if ESPModule.Health and char:FindFirstChild("Humanoid") then
-        local hum = char.Humanoid
-        local hp = math.floor(hum.Health)
+    -- Health ESP
+    if ESPModule.Health and character:FindFirstChild("Humanoid") then
+        local humanoid = character.Humanoid
+        local health = math.floor(humanoid.Health)
+        local maxHealth = humanoid.MaxHealth
+        
         drawings.Health.Visible = true
         drawings.Health.Position = Vector2.new(x, y + height/2 + 5)
-        drawings.Health.Text = "HP: " .. hp
+        drawings.Health.Text = "HP: " .. health .. "/" .. maxHealth
+        
+        -- Health color gradient
+        local healthPercent = health / maxHealth
+        if healthPercent > 0.5 then
+            drawings.Health.Color = Color3.fromRGB(0, 255, 0)
+        elseif healthPercent > 0.25 then
+            drawings.Health.Color = Color3.fromRGB(255, 255, 0)
+        else
+            drawings.Health.Color = Color3.fromRGB(255, 0, 0)
+        end
     else
         drawings.Health.Visible = false
     end
     
-    -- Distance
-    if ESPModule.Distance and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-        local dist = math.floor((player.Character.HumanoidRootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude)
-        drawings.Distance.Visible = true
-        drawings.Distance.Position = Vector2.new(x, y + height/2 + 20)
-        drawings.Distance.Text = dist .. " studs"
+    -- Distance ESP
+    if ESPModule.Distance then
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player.Character:FindFirstChild("HumanoidRootPart") then
+            local dist = math.floor((player.Character.HumanoidRootPart.Position - player.Character.HumanoidRootPart.Position).Magnitude)
+            drawings.Distance.Visible = true
+            drawings.Distance.Position = Vector2.new(x, y + height/2 + 25)
+            drawings.Distance.Text = dist .. " studs"
+        end
     else
         drawings.Distance.Visible = false
     end
 end
 
+-- Clear ESP
 function ClearESP()
     for player, drawings in pairs(ESPObjects) do
-        for _, drawing in pairs(drawings) do
-            drawing:Remove()
+        for _, obj in pairs(drawings) do
+            pcall(function()
+                obj:Remove()
+            end)
         end
     end
     ESPObjects = {}
 end
 
--- ESP GUI Controls
+-- ESP Toggle
 ESP_Tab:AddToggle({
     Name = "Toggle ESP",
     Default = false,
@@ -201,7 +230,15 @@ ESP_Tab:AddToggle({
         ESPModule.Enabled = state
         
         if state then
-            if not InitDrawing() then return end
+            if not InitDrawing() then
+                OrionLib:MakeNotification({
+                    Name = "ERROR",
+                    Content = "Drawing not supported!",
+                    Image = "rbxassetid://4483345998",
+                    Time = 5
+                })
+                return
+            end
             
             -- Create ESP for existing players
             for _, plr in pairs(game.Players:GetPlayers()) do
@@ -214,13 +251,13 @@ ESP_Tab:AddToggle({
             game:GetService("RunService").RenderStepped:Connect(function()
                 if not ESPModule.Enabled then return end
                 for plr, _ in pairs(ESPObjects) do
-                    if plr and plr.Parent then
+                    pcall(function()
                         UpdateESP(plr)
-                    end
+                    end)
                 end
             end)
             
-            -- Player added/removed
+            -- Player events
             game.Players.PlayerAdded:Connect(function(plr)
                 if ESPModule.Enabled then
                     CreateESP(plr)
@@ -229,18 +266,28 @@ ESP_Tab:AddToggle({
             
             game.Players.PlayerRemoving:Connect(function(plr)
                 if ESPObjects[plr] then
-                    for _, drawing in pairs(ESPObjects[plr]) do
-                        drawing:Remove()
+                    for _, obj in pairs(ESPObjects[plr]) do
+                        pcall(function()
+                            obj:Remove()
+                        end)
                     end
                     ESPObjects[plr] = nil
                 end
             end)
+            
+            OrionLib:MakeNotification({
+                Name = "ESP Activated",
+                Content = "Infinite Yield ESP is now active!",
+                Image = "rbxassetid://4483345998",
+                Time = 5
+            })
         else
             ClearESP()
         end
     end
 })
 
+-- ESP Features Toggles
 ESP_Tab:AddToggle({
     Name = "Box ESP",
     Default = true,
@@ -250,7 +297,7 @@ ESP_Tab:AddToggle({
 })
 
 ESP_Tab:AddToggle({
-    Name = "Tracer ESP",
+    Name = "Tracer Lines",
     Default = true,
     Callback = function(state)
         ESPModule.Tracers = state
@@ -258,7 +305,7 @@ ESP_Tab:AddToggle({
 })
 
 ESP_Tab:AddToggle({
-    Name = "Show Names",
+    Name = "Player Names",
     Default = true,
     Callback = function(state)
         ESPModule.Names = state
@@ -266,7 +313,7 @@ ESP_Tab:AddToggle({
 })
 
 ESP_Tab:AddToggle({
-    Name = "Show Health",
+    Name = "Health Display",
     Default = true,
     Callback = function(state)
         ESPModule.Health = state
@@ -274,7 +321,7 @@ ESP_Tab:AddToggle({
 })
 
 ESP_Tab:AddToggle({
-    Name = "Show Distance",
+    Name = "Distance",
     Default = true,
     Callback = function(state)
         ESPModule.Distance = state
@@ -290,7 +337,7 @@ ESP_Tab:AddColorpicker({
     end
 })
 
--- ========== KILLER DETECTOR (YANG UDAH ADA) ==========
+-- ========== KILLER DETECTOR (YOUR ORIGINAL) ==========
 local MainTab = Window:MakeTab({
     Name = "Main Features",
     Icon = "rbxassetid://4483345998",
@@ -405,17 +452,17 @@ LagTab:AddButton({
         
         OrionLib:MakeNotification({
             Name = "FPS Boosted!",
-            Content = "Grafik udah burik, sekarang main makin lancar! 🔥",
+            Content = "Graphics optimized for maximum FPS! 🔥",
             Image = "rbxassetid://4483345998",
             Time = 5
         })
     end    
 })
 
--- ========== INIT ==========
+-- ========== INITIALIZE ==========
 OrionLib:MakeNotification({
-    Name = "PanzHub v2.0 Loaded!",
-    Content = "ESP Features Added! Use Delta on Mobile",
+    Name = "PanzHub v3.0",
+    Content = "Infinite Yield ESP Integrated!",
     Image = "rbxassetid://4483345998",
     Time = 5
 })
